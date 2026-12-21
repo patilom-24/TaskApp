@@ -27,6 +27,39 @@
     const submitBtn = form.querySelector('button');
     let editing = null;   // task being edited
 
+    function resetForm() {
+        editing = null;
+        form.reset();
+        submitBtn.textContent = 'Add Task';
+    }
+
+    function makeButton(text, onClick) {
+        const btn = document.createElement('button');
+        btn.textContent = text;
+        btn.onclick = onClick;
+        return btn;
+    }
+
+    function editTask(task) {
+        editing = task;
+        titleBox.value = task.title;
+        descBox.value = task.discription || '';
+        submitBtn.textContent = 'Update Task';
+    }
+
+    async function deleteTask(id) {
+        try {
+            const res = await fetch(`/delete/${id}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error('Status ' + res.status);
+
+            if (editing?.id === id) resetForm();
+            msg.textContent = 'Task deleted';
+            loadTasks();
+        } catch (err) {
+            msg.textContent = 'Delete failed: ' + err.message;
+        }
+    }
+
     async function loadTasks() {
         try {
             const res = await fetch('/tasks');
@@ -35,18 +68,11 @@
 
             list.replaceChildren(...tasks.map(t => {
                 const li = document.createElement('li');
-                li.textContent = t.title + (t.discription ? ' - ' + t.discription : '') + ' ';
-
-                const btn = document.createElement('button');
-                btn.textContent = 'Edit';
-                btn.onclick = () => {
-                    editing = t;
-                    titleBox.value = t.title;
-                    descBox.value = t.discription || '';
-                    submitBtn.textContent = 'Update Task';
-                };
-
-                li.append(btn);
+                li.append(
+                    t.title + (t.discription ? ' - ' + t.discription : '') + ' ',
+                    makeButton('Edit', () => editTask(t)), ' ',
+                    makeButton('Delete', () => deleteTask(t.id))
+                );
                 return li;
             }));
         } catch (err) {
@@ -72,9 +98,7 @@
             if (!res.ok) throw new Error('Status ' + res.status);
 
             msg.textContent = editing ? 'Task updated' : 'Task added';
-            editing = null;
-            submitBtn.textContent = 'Add Task';
-            form.reset();
+            resetForm();
             loadTasks();
         } catch (err) {
             msg.textContent = 'Failed: ' + err.message;

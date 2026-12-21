@@ -9,18 +9,24 @@ import java.util.List;
 @Service
 public class TaskService {
     public final TaskRepo taskrepo;
+
     public TaskService(TaskRepo taskrepo) {
-        this.taskrepo=taskrepo;
+        this.taskrepo = taskrepo;
     }
-    public List<Task> findAll(){
+
+    public List<Task> findAll() {
         return taskrepo.findAll();
     }
 
-    public Task addTask(Task task){
+    public Task addTask(Task task) {
         return taskrepo.save(task);
     }
 
-    public Task update(Task task){
+    public Task update(Task task) {
         return taskrepo.save(task);
     }
+
+   public void deleteTask(Long id){
+        taskrepo.deleteById(id);
+   }
 }
