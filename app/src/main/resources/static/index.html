@@ -2,21 +2,40 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Tasks</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Task Manager</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 30px auto; padding: 0 16px; color: #222; }
+        input, textarea { display: block; width: 100%; box-sizing: border-box; margin-bottom: 10px; padding: 8px; font: inherit; border: 1px solid #bbb; border-radius: 4px; }
+        button { padding: 6px 12px; margin: 2px; border: 1px solid #888; border-radius: 4px; background: #f2f2f2; cursor: pointer; }
+        form button { background: #2563eb; border-color: #2563eb; color: #fff; }
+        .wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; vertical-align: top; }
+        th { background: #f2f2f2; }
+    </style>
 </head>
 <body>
-<h2>Add Task</h2>
+<h2>Task Manager</h2>
 
 <form id="taskForm">
-    <input type="text" id="title" placeholder="Title" required maxlength="100"><br><br>
-    <textarea id="description" placeholder="Description" maxlength="255"></textarea><br><br>
+    <input type="text" id="title" placeholder="Title" required maxlength="100">
+    <textarea id="description" placeholder="Description" maxlength="255"></textarea>
     <button type="submit">Add Task</button>
+    <button type="button" id="cancel" hidden>Cancel</button>
 </form>
 
-<p id="msg"></p>
+<p id="msg" role="status"></p>
 
-<h2>All Tasks</h2>
-<ul id="list"></ul>
+<h3>All Tasks</h3>
+<div class="wrap">
+    <table>
+        <thead>
+        <tr><th>No.</th><th>Title</th><th>Description</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="list"></tbody>
+    </table>
+</div>
 
 <script>
     const form = document.getElementById('taskForm');
@@ -24,13 +43,25 @@
     const list = document.getElementById('list');
     const titleBox = document.getElementById('title');
     const descBox = document.getElementById('description');
-    const submitBtn = form.querySelector('button');
-    let editing = null;   // task being edited
+    const submitBtn = form.querySelector('[type="submit"]');
+    const cancelBtn = document.getElementById('cancel');
+    let editing = null;
 
     function resetForm() {
         editing = null;
         form.reset();
         submitBtn.textContent = 'Add Task';
+        cancelBtn.hidden = true;
+    }
+    cancelBtn.onclick = resetForm;
+
+    function editTask(task) {
+        editing = task;
+        titleBox.value = task.title;
+        descBox.value = task.discription || '';
+        submitBtn.textContent = 'Update Task';
+        cancelBtn.hidden = false;
+        titleBox.focus();
     }
 
     function makeButton(text, onClick) {
@@ -40,18 +71,20 @@
         return btn;
     }
 
-    function editTask(task) {
-        editing = task;
-        titleBox.value = task.title;
-        descBox.value = task.discription || '';
-        submitBtn.textContent = 'Update Task';
+    // Sends a request and throws if the server returns an error
+    async function request(url, options) {
+        const res = await fetch(url, options);
+        if (!res.ok) {
+            const error = new Error('Status ' + res.status);
+            error.status = res.status;
+            throw error;
+        }
+        return res;
     }
 
     async function deleteTask(id) {
         try {
-            const res = await fetch(`/delete/${id}`, { method: 'DELETE' });
-            if (!res.ok) throw new Error('Status ' + res.status);
-
+            await request(`/delete/${id}`, { method: 'DELETE' });
             if (editing?.id === id) resetForm();
             msg.textContent = 'Task deleted';
             loadTasks();
@@ -60,20 +93,32 @@
         }
     }
 
+    async function completeTask(id) {
+        try {
+            await request(`/complete/${id}`, { method: 'POST' });
+            if (editing?.id === id) resetForm();
+            msg.textContent = 'Task completed';
+            loadTasks();
+        } catch (err) {
+            msg.textContent = err.status === 400 ? 'Task already completed' : 'Failed: ' + err.message;
+        }
+    }
+
     async function loadTasks() {
         try {
-            const res = await fetch('/tasks');
-            if (!res.ok) throw new Error('Status ' + res.status);
-            const tasks = await res.json();
+            const tasks = await (await request('/tasks')).json();
 
-            list.replaceChildren(...tasks.map(t => {
-                const li = document.createElement('li');
-                li.append(
-                    t.title + (t.discription ? ' - ' + t.discription : '') + ' ',
-                    makeButton('Edit', () => editTask(t)), ' ',
-                    makeButton('Delete', () => deleteTask(t.id))
+            list.replaceChildren(...tasks.map((t, i) => {
+                const row = document.createElement('tr');
+                [i + 1, t.title, t.discription || '-', t.completed ? 'Completed' : 'Pending'].forEach(value => {
+                    row.insertCell().textContent = value;
+                });
+                row.insertCell().append(
+                    makeButton('Edit', () => editTask(t)),
+                    makeButton('Delete', () => deleteTask(t.id)),
+                    makeButton('Complete', () => completeTask(t.id))
                 );
-                return li;
+                return row;
             }));
         } catch (err) {
             msg.textContent = 'Could not load tasks: ' + err.message;
@@ -82,21 +127,13 @@
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
-
-        const data = {
-            title: titleBox.value.trim(),
-            discription: descBox.value.trim()
-        };
-
+        const data = { title: titleBox.value.trim(), discription: descBox.value.trim() };
         try {
-            const res = await fetch(editing ? '/update' : '/add', {
+            await request(editing ? '/update' : '/add', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(editing ? { ...editing, ...data } : data)
             });
-
-            if (!res.ok) throw new Error('Status ' + res.status);
-
             msg.textContent = editing ? 'Task updated' : 'Task added';
             resetForm();
             loadTasks();

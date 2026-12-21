@@ -29,4 +29,14 @@ public class TaskService {
    public void deleteTask(Long id){
         taskrepo.deleteById(id);
    }
+
+    public boolean markComplete(Long id) {
+        Task task = taskrepo.findById(id).orElseThrow();
+        if (task.isCompleted()) {
+            return false;
+        }
+        task.setCompleted(true);
+        taskrepo.save(task);
+        return true;
+    }
 }
