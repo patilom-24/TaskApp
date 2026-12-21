@@ -1,9 +1,7 @@
 package com.task.app.Controller;
 
-import com.task.app.Repo.TaskRepo;
 import com.task.app.Service.TaskService;
 import com.task.app.model.Task;
-import lombok.Getter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,5 +21,10 @@ public class TaskController {
     @PostMapping("/add")
     public ResponseEntity<Task> addTask(@RequestBody Task task){
         return ResponseEntity.status(HttpStatus.CREATED).body(taskservice.addTask(task));
+    }
+
+    @PostMapping("/update")
+    public ResponseEntity<Task> updateTask(@RequestBody Task task){
+        return ResponseEntity.ok(taskservice.update(task));
     }
 }

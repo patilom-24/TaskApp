@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Add Task</title>
+    <title>Tasks</title>
 </head>
 <body>
 <h2>Add Task</h2>
@@ -22,6 +22,10 @@
     const form = document.getElementById('taskForm');
     const msg = document.getElementById('msg');
     const list = document.getElementById('list');
+    const titleBox = document.getElementById('title');
+    const descBox = document.getElementById('description');
+    const submitBtn = form.querySelector('button');
+    let editing = null;   // task being edited
 
     async function loadTasks() {
         try {
@@ -31,7 +35,18 @@
 
             list.replaceChildren(...tasks.map(t => {
                 const li = document.createElement('li');
-                li.textContent = t.title + (t.discription ? ' - ' + t.discription : '');
+                li.textContent = t.title + (t.discription ? ' - ' + t.discription : '') + ' ';
+
+                const btn = document.createElement('button');
+                btn.textContent = 'Edit';
+                btn.onclick = () => {
+                    editing = t;
+                    titleBox.value = t.title;
+                    descBox.value = t.discription || '';
+                    submitBtn.textContent = 'Update Task';
+                };
+
+                li.append(btn);
                 return li;
             }));
         } catch (err) {
@@ -42,19 +57,23 @@
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
 
+        const data = {
+            title: titleBox.value.trim(),
+            discription: descBox.value.trim()
+        };
+
         try {
-            const res = await fetch('/add', {
+            const res = await fetch(editing ? '/update' : '/add', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    title: document.getElementById('title').value.trim(),
-                    discription: document.getElementById('description').value.trim()
-                })
+                body: JSON.stringify(editing ? { ...editing, ...data } : data)
             });
 
             if (!res.ok) throw new Error('Status ' + res.status);
 
-            msg.textContent = 'Task added';
+            msg.textContent = editing ? 'Task updated' : 'Task added';
+            editing = null;
+            submitBtn.textContent = 'Add Task';
             form.reset();
             loadTasks();
         } catch (err) {

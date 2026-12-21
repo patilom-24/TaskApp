@@ -20,4 +20,7 @@ public class TaskService {
         return taskrepo.save(task);
     }
 
+    public Task update(Task task){
+        return taskrepo.save(task);
+    }
 }
