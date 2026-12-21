@@ -5,7 +5,7 @@
     <title>Add Task</title>
 </head>
 <body>
-<h2>add Task</h2>
+<h2>Add Task</h2>
 
 <form id="taskForm">
     <input type="text" id="title" placeholder="Title" required maxlength="100"><br><br>
@@ -15,9 +15,29 @@
 
 <p id="msg"></p>
 
+<h2>All Tasks</h2>
+<ul id="list"></ul>
+
 <script>
     const form = document.getElementById('taskForm');
     const msg = document.getElementById('msg');
+    const list = document.getElementById('list');
+
+    async function loadTasks() {
+        try {
+            const res = await fetch('/tasks');
+            if (!res.ok) throw new Error('Status ' + res.status);
+            const tasks = await res.json();
+
+            list.replaceChildren(...tasks.map(t => {
+                const li = document.createElement('li');
+                li.textContent = t.title + (t.discription ? ' - ' + t.discription : '');
+                return li;
+            }));
+        } catch (err) {
+            msg.textContent = 'Could not load tasks: ' + err.message;
+        }
+    }
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -28,7 +48,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     title: document.getElementById('title').value.trim(),
-                    description: document.getElementById('description').value.trim()
+                    discription: document.getElementById('description').value.trim()
                 })
             });
 
@@ -36,10 +56,13 @@
 
             msg.textContent = 'Task added';
             form.reset();
+            loadTasks();
         } catch (err) {
             msg.textContent = 'Failed: ' + err.message;
         }
     });
+
+    loadTasks();
 </script>
 </body>
 </html>
